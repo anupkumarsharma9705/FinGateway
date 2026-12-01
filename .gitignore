@@ -45,6 +45,9 @@ File Listing
 path/
 verify-output.txt
 
+# Local portfolio notes. Regenerate before publishing; not a repo artifact.
+PORTFOLIO-REFERENCE.local.md
+
 # Maven wrapper cache
 .mvn/wrapper/maven-wrapper.jar
 
