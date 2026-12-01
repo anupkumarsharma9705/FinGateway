@@ -9,8 +9,8 @@ resources:
 
 images:
   - name: ghcr.io/OWNER/fintech-gateway
-    newName: ghcr.io/anupkumarsharma/fintech-gateway
-    newTag: 1.0.0
+    newName: ghcr.io/anupkumarsharma9705/fintech-gateway
+    newTag: v0.1.0
 
 replicas:
   - name: fintech-gateway
