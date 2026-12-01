@@ -23,7 +23,7 @@ cluster-tested. Treat the first real deployment as an integration test.
 ## What the manifests enforce
 
 - **No shared mutable image tag in production.** The prod overlay pins
-  `ghcr.io/anupkumarsharma/fintech-gateway:1.0.0`; change it deliberately.
+  `ghcr.io/anupkumarsharma9705/fintech-gateway:v0.1.0`; change it deliberately.
 - **RollingUpdate with `maxUnavailable: 0`** and a 10 s `preStop` sleep, so the
   endpoint controller removes a pod before the JVM stops accepting traffic.
   `terminationGracePeriodSeconds: 45` leaves time for the audit writer to flush.
@@ -62,8 +62,8 @@ cluster-tested. Treat the first real deployment as an integration test.
 
    ```bash
    docker build -f fintech-gateway/fintech-gateway/Dockerfile \
-     -t ghcr.io/anupkumarsharma/fintech-gateway:1.0.0 .
-   docker push ghcr.io/anupkumarsharma/fintech-gateway:1.0.0
+     -t ghcr.io/anupkumarsharma9705/fintech-gateway:v0.1.0 .
+   docker push ghcr.io/anupkumarsharma9705/fintech-gateway:v0.1.0
    ```
 
 5. **Apply:**
