@@ -367,20 +367,31 @@ Every knob is environment-overridable. The full table is in
 
 ## Testing
 
-```bash
-mvn clean verify
-```
-
-The suite is pure JUnit 5 + Mockito and does not need Docker or a Spring
-context by default. It currently covers **349 tests** (348 gateway + 1 backend).
-Nine of the gateway tests are an opt-in real-Redis contract suite and are
-reported as skipped unless enabled:
+CI runs **351 tests: 351 passed, 0 skipped**. The `build` job starts a
+`redis:7.4-alpine` service, sets the opt-in gate, and fails if any Surefire
+report contains a skipped test. To run the same suite locally, start a
+disposable Redis first:
 
 ```bash
-docker run --rm -d --name gw-redis-it -p 6390:6379 redis:7.4-alpine
-GATEWAY_REDIS_IT=true GATEWAY_IT_REDIS_PORT=6390 \
-  mvn -pl fintech-gateway/fintech-gateway test -Dtest=RateLimitScriptsIntegrationTest
+docker run --rm -d --name gw-redis-it -p 6379:6379 redis:7.4-alpine
+GATEWAY_REDIS_IT=true GATEWAY_IT_REDIS_HOST=127.0.0.1 GATEWAY_IT_REDIS_PORT=6379 \
+  mvn -B -ntp -pl fintech-gateway/fintech-gateway test -Dtest=RateLimitScriptsIntegrationTest
+docker rm -f gw-redis-it
 ```
+
+For the full reactor with the Redis contract suite enabled:
+
+```bash
+GATEWAY_REDIS_IT=true GATEWAY_IT_REDIS_HOST=127.0.0.1 GATEWAY_IT_REDIS_PORT=6379 \
+  mvn -B -ntp clean verify
+```
+
+Without Redis, `mvn clean verify` still passes but reports **351 run, 342
+passed, 9 skipped**. The nine skips are `RateLimitScriptsIntegrationTest`, the
+only environment-gated tests in the repository; they are enabled by
+`GATEWAY_REDIS_IT=true` and read `GATEWAY_IT_REDIS_HOST` (default `127.0.0.1`)
+and `GATEWAY_IT_REDIS_PORT` (default `6379`). A plain `mvn clean verify` is
+therefore not evidence that all 351 tests passed.
 
 The unit suite covers WAF signatures and normalization, risk decisions, the
 admission script contract as Java sees it, cost accounting for THROTTLE
@@ -436,23 +447,38 @@ capacity claim.
   NetworkPolicy, startup/readiness/liveness probes, restricted pod security.
 - Redis Cluster profile with a slot-safe tenant hash tag and topology refresh.
 - **Executable chaos harness for Redis, MySQL and process failure — PASS (16/16).**
-- CycloneDX SBOM, Trivy scanning, cosign keyless signing and SLSA provenance in
-  the release workflow.
+- CycloneDX SBOM, Trivy scanning, cosign keyless signing and SLSA provenance
+  wired into the release workflow (not yet exercised by a tag).
 - PCI DSS / RBI / NPCI control matrix that separates implemented controls from
   operator and assessor obligations.
-- CI for build, tests, Compose validation and a live stack smoke test.
+- CI for build, tests (including real-Redis contract tests), Kubernetes
+  render/schema validation, Compose validation and a live stack smoke test.
 - **One-hour soak at 400 req/s — PASS (steady p95 6.2 ms).**
 - **Verified capacity: 500 req/s sampled (steady p95 9.1 ms) on disclosed Windows host.**
+
+### Kubernetes validation
+
+Manifests render and pass `kubeconform -strict` in CI against Kubernetes 1.31
+schemas. They have not been applied to a live cluster; HPA, PDB and
+NetworkPolicy behaviour is unverified. See
+[docs/KUBERNETES.md](docs/KUBERNETES.md).
+
+### Release workflow
+
+Workflow implemented; no release tag has been pushed, so SBOM, cosign and SLSA
+steps are unexercised. Pushing a `v*` tag is an owner decision, not part of the
+normal CI path.
 
 ### Not done — do not claim GA without these
 
 1. **Full integration suite.** MySQL/Flyway upgrade and restore path, upstream
    error/timeout matrix, concurrent idempotency race, live IdP/JWKS rotation and
    Testcontainers soak tests. The limiter Lua has an opt-in real-Redis contract
-   test; the rest still relies on the Compose smoke test.
-2. **Live Kubernetes/Redis Cluster validation.** The manifests render and the
-   key layout is unit-tested, but no cluster was available here. Multi-replica
-   linearity and Redis failover are unmeasured.
+   test, now run in CI; the rest still relies on the Compose smoke test.
+2. **Live Kubernetes/Redis Cluster validation.** The manifests render and pass
+   `kubeconform -strict` in CI, but they have not been applied to a live
+   cluster. Multi-replica linearity, multi-region deployment and Redis failover
+   are unmeasured.
 3. **Linux capacity repeat.** The verified 500 req/s point is Docker Desktop on
    Windows; it is not portable. No Linux VM was provisioned.
 4. **Secrets management.** Vault/cloud secret manager integration and key

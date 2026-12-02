@@ -12,7 +12,7 @@ name: Release
 # No registry credentials are stored: GHCR uses GITHUB_TOKEN and signing uses
 # the workflow's OIDC identity. Verify with:
 #   cosign verify ghcr.io/<owner>/fintech-gateway:v1.0.0 \
-#     --certificate-identity-regexp '^https://github.com/<owner>/Fintech-Project/' \
+#     --certificate-identity-regexp '^https://github.com/<owner>/fintech-api-gateway/' \
 #     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 
 on:
