@@ -11,13 +11,15 @@ The gateway ships as a Kustomize base plus two overlays:
 Both overlays render without a cluster:
 
 ```bash
-kubectl kustomize deploy/k8s/overlays/prod > /tmp/prod.yaml
-kubectl kustomize deploy/k8s/overlays/dev  > /tmp/dev.yaml
+kustomize build deploy/k8s/overlays/prod > /tmp/prod.yaml
+kustomize build deploy/k8s/overlays/dev  > /tmp/dev.yaml
 ```
 
-Last verified render: `dev` 12 objects, `prod` 9 objects, exit 0 (kubectl
-v1.34 client-side kustomize). **No live cluster was available in this
-repository's environment**, so the manifests are render-validated, not
+CI renders both overlays with kustomize v5.8.3 and validates them with
+`kubeconform -strict -kubernetes-version 1.31.0`. The current render produces
+14 objects for `dev` and 9 for `prod`; all 23 pass schema validation. Schema
+validation does not prove cluster behaviour: **no live cluster was available in
+this repository's environment**, so the manifests are render-validated, not
 cluster-tested. Treat the first real deployment as an integration test.
 
 ## What the manifests enforce

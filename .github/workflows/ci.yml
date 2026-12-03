@@ -51,16 +51,16 @@ jobs:
         if: success()
         run: |
           set -euo pipefail
-          reports=$(find . -type f -path '*/target/surefire-reports/TEST-*.xml')
-          if [ -z "$reports" ]; then
+          report_count=$(find . -type f -path '*/target/surefire-reports/TEST-*.xml' | wc -l)
+          if [ "$report_count" -eq 0 ]; then
             echo "::error::No Surefire reports found"
             exit 1
           fi
-          if grep -H 'skipped="[1-9]' $reports; then
+          if grep -R --include='TEST-*.xml' 'skipped="[1-9]' .; then
             echo "::error::Skipped tests found; run them or document the skip explicitly"
             exit 1
           fi
-          echo "No skipped tests in Surefire reports."
+          echo "No skipped tests in $report_count Surefire reports."
 
       # Invoked directly at the reactor root. Binding this goal in a profile
       # also executes it inside every module, which writes module-local BOMs
