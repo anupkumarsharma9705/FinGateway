@@ -1,6 +1,6 @@
-# Fintech API Security Gateway
+# FinGateway
 
-An adaptive API gateway for small fintech workloads. It sits in front of a
+FinGateway is an adaptive API gateway for small fintech workloads. It sits in front of a
 payment/account backend and makes every request pass through OAuth2 client
 authentication, identity-aware rate limiting, WAF inspection, risk scoring,
 tenant-scoped idempotency and a durable audit trail.
@@ -367,9 +367,9 @@ Every knob is environment-overridable. The full table is in
 
 ## Testing
 
-CI runs **351 tests: 351 passed, 0 skipped**. The `build` job starts a
-`redis:7.4-alpine` service, sets the opt-in gate, and fails if any Surefire
-report contains a skipped test. To run the same suite locally, start a
+CI runs the full suite: **351 tests run, 351 passed, 0 skipped**. The `build`
+job starts a `redis:7.4-alpine` service, sets the opt-in gate, and fails if any
+Surefire report contains a skipped test. To run the same suite locally, start a
 disposable Redis first:
 
 ```bash
@@ -465,9 +465,9 @@ NetworkPolicy behaviour is unverified. See
 
 ### Release workflow
 
-Workflow implemented; no release tag has been pushed, so SBOM, cosign and SLSA
-steps are unexercised. Pushing a `v*` tag is an owner decision, not part of the
-normal CI path.
+The release workflow is implemented, not yet exercised by a tag: no release tag
+has been pushed, so SBOM, cosign and SLSA steps are unexercised. Pushing a `v*`
+tag is an owner decision, not part of the normal CI path.
 
 ### Not done — do not claim GA without these
 
@@ -479,8 +479,9 @@ normal CI path.
    `kubeconform -strict` in CI, but they have not been applied to a live
    cluster. Multi-replica linearity, multi-region deployment and Redis failover
    are unmeasured.
-3. **Linux capacity repeat.** The verified 500 req/s point is Docker Desktop on
-   Windows; it is not portable. No Linux VM was provisioned.
+3. **Linux capacity repeat and high-rate claim.** The verified 500 req/s point
+   is Docker Desktop on Windows; it is not portable. No Linux VM was
+   provisioned, and no 20,000 req/s aggregate measurement exists.
 4. **Secrets management.** Vault/cloud secret manager integration and key
    rotation without restart; no secrets in `.env` on shared hosts.
 5. **Operational controls.** Admin UI/RBAC for trust resets, per-client and
