@@ -267,10 +267,11 @@ prove burst counting or refill timing. After changing any Lua, run the opt-in
 contract suite:
 
 ```bash
-docker run --rm -d --name gw-redis-it -p 6390:6379 redis:7.4-alpine
-GATEWAY_REDIS_IT=true GATEWAY_IT_REDIS_PORT=6390 \
+docker run --rm -d --name gw-redis-it -p 127.0.0.1:6390:6379 redis:7.4-alpine
+trap 'docker rm -f gw-redis-it >/dev/null 2>&1 || true' EXIT
+until docker exec gw-redis-it redis-cli ping 2>/dev/null | grep -q PONG; do sleep 0.2; done
+GATEWAY_REDIS_IT=true GATEWAY_IT_REDIS_HOST=127.0.0.1 GATEWAY_IT_REDIS_PORT=6390 \
   mvn -pl fintech-gateway/fintech-gateway test -Dtest=RateLimitScriptsIntegrationTest
-docker rm -f gw-redis-it
 ```
 
 It asserts that a fresh bucket admits exactly `limit` requests, that a cost

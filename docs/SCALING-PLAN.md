@@ -331,7 +331,7 @@ capacity claim.
 
 | Gate | Status | Evidence |
 |---|---|---|
-| Kubernetes base + dev/prod overlays render | **Pass** | `kubectl kustomize` exit 0; 12/9 objects |
+| Kubernetes base + dev/prod overlays render | **Pass** | `kustomize build` exit 0; 14/9 objects; kubeconform `-strict` 23/23 valid |
 | Redis Cluster key layout is slot-safe | **Pass (unit)** | `RedisKeysTest`; all multi-key scripts share the tenant tag |
 | Redis Cluster live failover | **Not run** | No cluster available |
 | Multi-replica throughput linearity | **Not measured** | Single-replica rig |

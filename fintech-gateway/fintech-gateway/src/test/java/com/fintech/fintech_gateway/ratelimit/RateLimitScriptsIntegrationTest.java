@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * services. Start a disposable Redis and run it explicitly:</p>
  *
  * <pre>{@code
- * docker run --rm -d --name gw-redis-it -p 6390:6379 redis:7.4-alpine
+ * docker run --rm -d --name gw-redis-it -p 127.0.0.1:6390:6379 redis:7.4-alpine
  * GATEWAY_REDIS_IT=true GATEWAY_IT_REDIS_PORT=6390 mvn -pl fintech-gateway/fintech-gateway test \
  *   -Dtest=RateLimitScriptsIntegrationTest
  * }</pre>

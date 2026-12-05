@@ -368,21 +368,23 @@ Every knob is environment-overridable. The full table is in
 ## Testing
 
 CI runs the full suite: **351 tests run, 351 passed, 0 skipped**. The `build`
-job starts a `redis:7.4-alpine` service, sets the opt-in gate, and fails if any
-Surefire report contains a skipped test. To run the same suite locally, start a
-disposable Redis first:
+job starts a loopback-only `redis:7.4-alpine` service, sets the opt-in gate,
+asserts that the nine `RateLimitScriptsIntegrationTest` tests actually ran, and
+fails if any Surefire report contains a skipped test. The full-reactor command
+below uses port `6390` so it does not collide with the Compose stack's Redis on
+`6379`:
 
 ```bash
-docker run --rm -d --name gw-redis-it -p 6379:6379 redis:7.4-alpine
-GATEWAY_REDIS_IT=true GATEWAY_IT_REDIS_HOST=127.0.0.1 GATEWAY_IT_REDIS_PORT=6379 \
+docker run --rm -d --name gw-redis-it -p 127.0.0.1:6390:6379 redis:7.4-alpine
+trap 'docker rm -f gw-redis-it >/dev/null 2>&1 || true' EXIT
+until docker exec gw-redis-it redis-cli ping 2>/dev/null | grep -q PONG; do sleep 0.2; done
+
+# Focused contract suite
+GATEWAY_REDIS_IT=true GATEWAY_IT_REDIS_HOST=127.0.0.1 GATEWAY_IT_REDIS_PORT=6390 \
   mvn -B -ntp -pl fintech-gateway/fintech-gateway test -Dtest=RateLimitScriptsIntegrationTest
-docker rm -f gw-redis-it
-```
 
-For the full reactor with the Redis contract suite enabled:
-
-```bash
-GATEWAY_REDIS_IT=true GATEWAY_IT_REDIS_HOST=127.0.0.1 GATEWAY_IT_REDIS_PORT=6379 \
+# Full reactor with the same suite enabled
+GATEWAY_REDIS_IT=true GATEWAY_IT_REDIS_HOST=127.0.0.1 GATEWAY_IT_REDIS_PORT=6390 \
   mvn -B -ntp clean verify
 ```
 

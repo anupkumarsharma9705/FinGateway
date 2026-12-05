@@ -21,7 +21,7 @@ jobs:
       redis:
         image: redis:7.4-alpine
         ports:
-          - 6379:6379
+          - 127.0.0.1:6379:6379
         options: >-
           --health-cmd "redis-cli ping"
           --health-interval 5s
@@ -51,16 +51,65 @@ jobs:
         if: success()
         run: |
           set -euo pipefail
-          report_count=$(find . -type f -path '*/target/surefire-reports/TEST-*.xml' | wc -l)
-          if [ "$report_count" -eq 0 ]; then
-            echo "::error::No Surefire reports found"
+
+          # Collect Surefire reports from reactor modules only. `-type f` does
+          # not follow symlinks, and the per-file grep below fails closed on a
+          # read error instead of treating grep's exit 2 as "no match".
+          mapfile -t modules < <(find . -name pom.xml -not -path './.git/*' -printf '%h\n' | sort)
+          report_files=()
+          for module in "${modules[@]}"; do
+            reports="$module/target/surefire-reports"
+            [ -d "$reports" ] || continue
+            while IFS= read -r -d '' file; do
+              report_files+=("$file")
+            done < <(find "$reports" -maxdepth 1 -type f -name 'TEST-*.xml' -print0)
+          done
+
+          if [ "${#report_files[@]}" -eq 0 ]; then
+            echo "::error::No Surefire reports found in reactor modules"
             exit 1
           fi
-          if grep -R --include='TEST-*.xml' 'skipped="[1-9]' .; then
+
+          set +e
+          grep -H 'skipped="[1-9]' "${report_files[@]}"
+          grep_rc=$?
+          set -e
+          if [ "$grep_rc" -eq 0 ]; then
             echo "::error::Skipped tests found; run them or document the skip explicitly"
             exit 1
           fi
-          echo "No skipped tests in $report_count Surefire reports."
+          if [ "$grep_rc" -ne 1 ]; then
+            echo "::error::Could not inspect every Surefire report (grep exit $grep_rc)"
+            exit 1
+          fi
+
+          # The opt-in Redis suite is the reason this guard exists. Assert it
+          # actually ran all nine tests, rather than trusting a green build
+          # with nine silent skips.
+          redis_report=""
+          for file in "${report_files[@]}"; do
+            case "$file" in
+              *RateLimitScriptsIntegrationTest.xml) redis_report="$file"; break ;;
+            esac
+          done
+          if [ -z "$redis_report" ]; then
+            echo "::error::RateLimitScriptsIntegrationTest report missing; the Redis contract suite did not run"
+            exit 1
+          fi
+          if ! grep -q 'tests="9"' "$redis_report" || ! grep -q 'skipped="0"' "$redis_report"; then
+            echo "::error::RateLimitScriptsIntegrationTest did not run all 9 tests with zero skips"
+            exit 1
+          fi
+
+          # Floor the total at the checked-in baseline so deleting or excluding
+          # tests cannot keep the job green. Raise this when the suite grows.
+          total_tests=$(grep -ho 'tests="[0-9]*"' "${report_files[@]}" | sed 's/[^0-9]//g' | awk '{n+=$1} END {print n+0}')
+          if [ "$total_tests" -lt 351 ]; then
+            echo "::error::Only $total_tests tests ran; the baseline is 351"
+            exit 1
+          fi
+
+          echo "No skipped tests in ${#report_files[@]} Surefire reports ($total_tests tests)."
 
       # Invoked directly at the reactor root. Binding this goal in a profile
       # also executes it inside every module, which writes module-local BOMs
@@ -101,10 +150,12 @@ jobs:
         run: |
           set -euo pipefail
           version=v5.8.3
-          curl -fsSL \
-            "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2F${version}/kustomize_${version}_linux_amd64.tar.gz" \
-            -o /tmp/kustomize.tar.gz
-          tar -xzf /tmp/kustomize.tar.gz -C /tmp kustomize
+          asset="kustomize_${version}_linux_amd64.tar.gz"
+          base="https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2F${version}"
+          curl -fsSL "${base}/${asset}" -o "/tmp/${asset}"
+          curl -fsSL "${base}/checksums.txt" -o /tmp/kustomize-checksums.txt
+          (cd /tmp && grep "  ${asset}$" kustomize-checksums.txt | sha256sum -c -)
+          tar -xzf "/tmp/${asset}" -C /tmp kustomize
           sudo install -m 0755 /tmp/kustomize /usr/local/bin/kustomize
           kustomize version
 
@@ -115,13 +166,25 @@ jobs:
           kustomize build deploy/k8s/overlays/dev > rendered/dev.yaml
           kustomize build deploy/k8s/overlays/prod > rendered/prod.yaml
 
+      - name: Assert render size
+        run: |
+          set -euo pipefail
+          dev_count=$(grep -c '^kind:' rendered/dev.yaml || true)
+          prod_count=$(grep -c '^kind:' rendered/prod.yaml || true)
+          if [ "$dev_count" -ne 14 ] || [ "$prod_count" -ne 9 ]; then
+            echo "::error::Unexpected render size: dev=$dev_count, prod=$prod_count (expected 14/9)"
+            exit 1
+          fi
+          echo "Render size OK: dev=$dev_count, prod=$prod_count (23 total)."
+
       # Render and schema validation only. This does not prove that probes,
       # HPA, PDB or NetworkPolicy behave correctly on a live cluster.
       - name: Validate rendered manifests
         run: |
-          docker run --rm -v "$PWD/rendered:/rendered" \
-            ghcr.io/yannh/kubeconform:latest \
+          docker run --rm -v "$PWD/rendered:/rendered:ro" \
+            ghcr.io/yannh/kubeconform:v0.8.0 \
             -strict -summary -kubernetes-version 1.31.0 \
+            -schema-location 'https://raw.githubusercontent.com/yannh/kubernetes-json-schema/e62c03bd5a52fd34ff6ac28d083e2a300e0ae7c1/{{.NormalizedKubernetesVersion}}-standalone{{.StrictSuffix}}/{{.ResourceKind}}{{.KindSuffix}}.json' \
             /rendered/dev.yaml /rendered/prod.yaml
 
   compose:
