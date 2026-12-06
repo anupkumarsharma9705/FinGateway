@@ -375,17 +375,31 @@ below uses port `6390` so it does not collide with the Compose stack's Redis on
 `6379`:
 
 ```bash
-docker run --rm -d --name gw-redis-it -p 127.0.0.1:6390:6379 redis:7.4-alpine
-trap 'docker rm -f gw-redis-it >/dev/null 2>&1 || true' EXIT
-until docker exec gw-redis-it redis-cli ping 2>/dev/null | grep -q PONG; do sleep 0.2; done
+(
+  set -euo pipefail
+  docker rm -f gw-redis-it >/dev/null 2>&1 || true
+  trap 'docker rm -f gw-redis-it >/dev/null 2>&1 || true' EXIT
+  docker run --rm -d --name gw-redis-it -p 127.0.0.1:6390:6379 redis:7.4-alpine
 
-# Focused contract suite
-GATEWAY_REDIS_IT=true GATEWAY_IT_REDIS_HOST=127.0.0.1 GATEWAY_IT_REDIS_PORT=6390 \
-  mvn -B -ntp -pl fintech-gateway/fintech-gateway test -Dtest=RateLimitScriptsIntegrationTest
+  for attempt in $(seq 1 50); do
+    if docker exec gw-redis-it redis-cli ping 2>/dev/null | grep -q PONG; then
+      break
+    fi
+    if [ "$attempt" -eq 50 ]; then
+      echo "Redis did not become ready within 10 seconds" >&2
+      exit 1
+    fi
+    sleep 0.2
+  done
 
-# Full reactor with the same suite enabled
-GATEWAY_REDIS_IT=true GATEWAY_IT_REDIS_HOST=127.0.0.1 GATEWAY_IT_REDIS_PORT=6390 \
-  mvn -B -ntp clean verify
+  # Focused contract suite
+  GATEWAY_REDIS_IT=true GATEWAY_IT_REDIS_HOST=127.0.0.1 GATEWAY_IT_REDIS_PORT=6390 \
+    mvn -B -ntp -pl fintech-gateway/fintech-gateway test -Dtest=RateLimitScriptsIntegrationTest
+
+  # Full reactor with the same suite enabled
+  GATEWAY_REDIS_IT=true GATEWAY_IT_REDIS_HOST=127.0.0.1 GATEWAY_IT_REDIS_PORT=6390 \
+    mvn -B -ntp clean verify
+)
 ```
 
 Without Redis, `mvn clean verify` still passes but reports **351 run, 342
