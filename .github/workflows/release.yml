@@ -5,7 +5,7 @@ name: Release
 # Produces, from the exact tagged tree:
 #   - a tested jar set and a CycloneDX SBOM (target/bom.json)
 #   - a multi-arch image pushed to GHCR
-#   - a signed image (cosign keyless, GitHub OIDC) with SLSA build provenance
+#   - a signed image (cosign keyless, GitHub OIDC) with BuildKit provenance
 #   - an SBOM attestation bound to the image digest
 #   - a GitHub Release with the SBOM attached
 #

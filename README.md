@@ -463,8 +463,8 @@ capacity claim.
   NetworkPolicy, startup/readiness/liveness probes, restricted pod security.
 - Redis Cluster profile with a slot-safe tenant hash tag and topology refresh.
 - **Executable chaos harness for Redis, MySQL and process failure — PASS (16/16).**
-- CycloneDX SBOM, Trivy scanning, cosign keyless signing and SLSA provenance
-  wired into the release workflow (not yet exercised by a tag).
+- CycloneDX SBOM, Trivy scanning, cosign keyless signing and BuildKit
+  provenance in the release workflow (exercised by the `v0.1.0` release).
 - PCI DSS / RBI / NPCI control matrix that separates implemented controls from
   operator and assessor obligations.
 - CI for build, tests (including real-Redis contract tests), Kubernetes
@@ -481,9 +481,17 @@ NetworkPolicy behaviour is unverified. See
 
 ### Release workflow
 
-The release workflow is implemented, not yet exercised by a tag: no release tag
-has been pushed, so SBOM, cosign and SLSA steps are unexercised. Pushing a `v*`
-tag is an owner decision, not part of the normal CI path.
+The release workflow has run once, for `v0.1.0` on 2026-11-20. It built and
+pushed `ghcr.io/<owner>/fintech-gateway:v0.1.0`, scanned it with Trivy, signed
+the digest with cosign keyless, attested the SBOM, and published the release
+with `bom.json` attached. Provenance comes from BuildKit (`provenance: mode=max`);
+there is no separate SLSA generator.
+
+Two caveats apply to the next tag. The release job runs `mvn clean verify`
+without a Redis service, so the nine real-Redis contract tests are skipped.
+And the post-release action-version bumps have not been exercised by a tag.
+Both are deferred to a release-hardening PR. Pushing a `v*` tag is an owner
+decision, not part of the normal CI path.
 
 ### Not done — do not claim GA without these
 
@@ -531,7 +539,7 @@ load-tests/                        k6 capacity and chaos harnesses
 docs/                              Operations, configuration, K8s, chaos, compliance
 docker-compose.yml                 Gateway + backend + MySQL + Redis
 .github/workflows/ci.yml           Build, test, Compose validation, live stack smoke test
-.github/workflows/release.yml      Signed image, SBOM attestation, provenance
+.github/workflows/release.yml      Signed image, SBOM attestation, BuildKit provenance
 .github/workflows/security.yml     Trivy SARIF scan
 BUSINESS_VALIDATION.md             Market, pricing and go/no-go analysis
 SUPPORT.md                         Support scope and commercial terms

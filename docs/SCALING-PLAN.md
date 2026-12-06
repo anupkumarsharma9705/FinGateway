@@ -25,7 +25,7 @@ are tracked below. The Linux publishing run remains blocked on a VM.
 | Redis Cluster profile | Implemented and key-layout tested; not live-tested | `application-redis-cluster.properties`, `RedisKeysTest` |
 | Chaos harness (Redis, MySQL, gateway kill) | **PASS (16/16)**; evidence committed | `load-tests/chaos/`, `docs/CHAOS.md`, `load-tests/results/chaos-20261119-223412.json` |
 | **One-hour soak at 80 % of the verified rate** | **Done** — steady p95 6.2 ms, generator limited | `capacity-read-saturated-400rps-20261119-223824` |
-| SBOM, image signing, provenance | Workflows implemented; first execution is the first `v*` tag | `.github/workflows/release.yml`, `security.yml` |
+| SBOM, image signing, BuildKit provenance | **Exercised by `v0.1.0`**; next-tag hardening open | `.github/workflows/release.yml` (run `44787588831`) |
 | Compliance control matrix and support terms | Done | `docs/COMPLIANCE-MATRIX.md`, `SUPPORT.md` |
 | Linux VM repeat | **Blocked: no VM provisioned** | — |
 
@@ -339,7 +339,7 @@ capacity claim.
 | Redis down → fail closed, recover | **PASS (4/4)** | `chaos-20261119-223412.json` Redis phase |
 | MySQL down → request path survives, ledger closes | **PASS (4/4)** | `chaos-20261119-223412.json` MySQL phase |
 | Gateway SIGKILL → restart and recover | **PASS (4/4)** | `chaos-20261119-223412.json` gateway phase |
-| SBOM + image signing + provenance | **Implemented; first execution on the first `v*` tag** | `.github/workflows/release.yml` |
+| SBOM + image signing + BuildKit provenance | **PASS at `v0.1.0`**; tag release still skips Redis contracts | `.github/workflows/release.yml` (run `44787588831`) |
 | Compliance control matrix | **Done** | `docs/COMPLIANCE-MATRIX.md` |
 | External penetration test | **Not done** | Operator obligation |
 | Linux capacity repeat | **Blocked** | No VM |
