@@ -115,7 +115,7 @@ jobs:
           push-to-registry: true
 
       - name: Publish release with SBOM
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: target/bom.json
           generate_release_notes: true
